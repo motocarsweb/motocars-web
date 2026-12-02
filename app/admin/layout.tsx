@@ -8,6 +8,7 @@ import {
   Car,
   CircleDollarSign,
   FileText,
+  Receipt,
   Gauge,
   Images,
   Inbox,
@@ -64,6 +65,11 @@ const menuItems: MenuItem[] = [
   href: "/admin/operaciones",
   label: "Operaciones",
   icon: <Gauge size={19} strokeWidth={2} />,
+},
+{
+  href: "/admin/recibos",
+  label: "Recibos",
+  icon: <Receipt size={19} strokeWidth={2} />,
 },
 {
   href: "/admin/solicitudes-web",
