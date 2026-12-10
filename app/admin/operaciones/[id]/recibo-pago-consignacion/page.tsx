@@ -23,7 +23,6 @@ import {
 
 import {
   obtenerIngresoUsadoPorOperacion,
-  type IngresoUsado,
 } from "@/lib/service/ingresos-usados";
 
 function nombreCliente(cliente: Cliente) {
@@ -41,10 +40,11 @@ function identificacionCliente(cliente: Cliente) {
   return cliente.cuit || cliente.dni || "—";
 }
 
-function formatearImporte(valor: number) {
+function formatearImporte(valor: number, moneda: "ARS" | "USD") {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
-    currency: "ARS",
+    currency: moneda,
+    currencyDisplay: moneda === "USD" ? "code" : "symbol",
     maximumFractionDigits: 0,
   }).format(valor);
 }
@@ -74,9 +74,6 @@ export default function ReciboPagoConsignacionPage() {
 
   const [vehiculo, setVehiculo] =
     useState<VehiculoSupabase | null>(null);
-
-  const [ingresoUsado, setIngresoUsado] =
-    useState<IngresoUsado | null>(null);
 
   const [cargando, setCargando] =
     useState(true);
@@ -147,7 +144,6 @@ export default function ReciboPagoConsignacionPage() {
         setOperacion(operacionCargada);
         setCliente(clienteCargado);
         setVehiculo(vehiculoCargado);
-        setIngresoUsado(ingresoCargado);
       } catch (errorDesconocido) {
         if (!activo) {
           return;
@@ -204,9 +200,8 @@ export default function ReciboPagoConsignacionPage() {
   const importePagado =
     operacion.importe_pago_consignacion ?? 0;
 
-  const precioBase =
-    ingresoUsado?.precio_base_consignacion ??
-    operacion.precio_vehiculo;
+  const precioBase = operacion.precio_vehiculo;
+  const moneda = operacion.moneda === "USD" ? "USD" : "ARS";
 
   return (
     <>
@@ -470,7 +465,7 @@ height: 297mm !important;
               Precio consignado
             </div>
             <div className="valor-recibo">
-              {formatearImporte(precioBase)}
+              {formatearImporte(precioBase, moneda)}
             </div>
           </div>
 
@@ -479,7 +474,7 @@ height: 297mm !important;
               Importe pagado
             </div>
             <div className="valor-recibo importe-destacado">
-              {formatearImporte(importePagado)}
+              {formatearImporte(importePagado, moneda)}
             </div>
           </div>
 
