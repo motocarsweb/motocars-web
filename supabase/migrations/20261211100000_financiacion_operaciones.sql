@@ -1,6 +1,6 @@
 -- Financiación administrativa privada. No modifica documentos comerciales.
 create table public.operaciones_financiacion (
-  operacion_id bigint primary key references public.operaciones(id) on delete cascade,
+  operacion_id bigint primary key references public.operaciones(id) on delete restrict,
   moneda text not null check (moneda in ('ARS','USD')),
   capital numeric(18,2) not null check (capital > 0),
   cuotas jsonb not null check (jsonb_typeof(cuotas) = 'array' and jsonb_array_length(cuotas) between 1 and 120),
@@ -12,8 +12,8 @@ revoke all on public.operaciones_financiacion from anon, authenticated;
 grant select, insert, update, delete on public.operaciones_financiacion to authenticated;
 create policy financiacion_admin on public.operaciones_financiacion
 for all to authenticated
-using (exists (select 1 from public.usuarios_admin u where u.user_id = auth.uid() and u.rol = 'administrador' and u.activo))
-with check (exists (select 1 from public.usuarios_admin u where u.user_id = auth.uid() and u.rol = 'administrador' and u.activo));
+using ((select private.es_administrador()))
+with check ((select private.es_administrador()));
 
 -- Marca únicamente los créditos creados por esta automatización.
 alter table public.creditos add column if not exists origen_automatico boolean not null default false;
@@ -66,7 +66,7 @@ begin
   if new.estado = old.estado or new.tipo_operacion <> 'venta' then return new; end if;
   select * into plan from public.operaciones_financiacion where operacion_id = new.id;
   if not found then return new; end if;
-  if not exists (select 1 from public.usuarios_admin u where u.user_id = auth.uid() and u.rol = 'administrador' and u.activo) then
+  if not (select private.es_administrador()) then
     raise exception 'Se requiere autorización administrativa.';
   end if;
   if new.estado = 'cancelada' then
@@ -88,10 +88,13 @@ begin
   if exists (select 1 from public.creditos where operacion_id = new.id and estado = 'anulado') then
     raise exception 'Existe un crédito anulado. Revisar antes de reactivar la venta.';
   end if;
-  if exists (select 1 from public.creditos where operacion_id = new.id) then return new; end if;
+  if exists (select 1 from public.creditos where operacion_id = new.id and origen_automatico) then return new; end if;
+  if exists (select 1 from public.creditos where operacion_id = new.id) then
+    raise exception 'Ya existe un crédito manual vinculado. Revisar antes de confirmar.';
+  end if;
   select sum((value->>'importe')::numeric), count(*) into total,cantidad from jsonb_array_elements(plan.cuotas);
   insert into public.creditos (cliente_id,operacion_id,tipo_credito,fecha_otorgamiento,moneda,capital_financiado,cantidad_cuotas,importe_cuota,fecha_primera_cuota,periodicidad,interes_mora_mensual,observaciones,estado,origen_automatico)
-  values (new.cliente_id,new.id,'financiacion_vehiculo',current_date,plan.moneda,plan.capital,cantidad,round(total/cantidad,2),(plan.cuotas->0->>'fecha')::date,'mensual',plan.mora_mensual,plan.observaciones,'activo',true)
+  values (new.cliente_id,new.id,'financiacion_vehiculo',(now() at time zone 'America/Argentina/Buenos_Aires')::date,plan.moneda,plan.capital,cantidad,round(total/cantidad,2),(plan.cuotas->0->>'fecha')::date,'mensual',plan.mora_mensual,plan.observaciones,'activo',true)
   returning * into credito;
   insert into public.cuotas_credito (credito_id,numero_cuota,fecha_vencimiento,importe_original,saldo_pendiente,estado)
   select credito.id,ordinality,(value->>'fecha')::date,(value->>'importe')::numeric,(value->>'importe')::numeric,'pendiente'
@@ -102,3 +105,19 @@ $$;
 create trigger sincronizar_credito_operacion
 after update of estado on public.operaciones
 for each row execute function public.sincronizar_credito_operacion();
+
+-- Impide nuevas cobranzas o modificaciones de pagos en créditos anulados.
+create function public.validar_pago_credito_activo() returns trigger
+language plpgsql security invoker set search_path = '' as $$
+declare estado_actual text;
+begin
+  select estado into strict estado_actual from public.creditos where id = new.credito_id for update;
+  if estado_actual = 'anulado' then raise exception 'No se pueden registrar pagos en un crédito anulado.'; end if;
+  if TG_OP = 'UPDATE' then
+    if old.credito_id <> new.credito_id then raise exception 'No se puede cambiar el crédito del pago.'; end if;
+  end if;
+  return new;
+end;
+$$;
+create trigger validar_pago_credito_activo before insert or update on public.pagos_credito
+for each row execute function public.validar_pago_credito_activo();
