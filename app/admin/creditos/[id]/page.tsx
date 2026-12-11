@@ -200,7 +200,7 @@ export default function DetalleCreditoPage() {
     setErrorPago("");
   }
     async function guardarPago() {
-    if (!cuotaPago) {
+    if (!cuotaPago || credito?.estado === "anulado") {
       return;
     }
 
@@ -510,7 +510,7 @@ credito?.moneda ?? "ARS"    )}? La cuota será recalculada automáticamente.`
           </p>
           <p className="mt-2 text-xl font-bold">
             {formatearImporte(
-              resumen.saldoPendiente,
+              credito.estado === "anulado" ? 0 : resumen.saldoPendiente,
               credito.moneda
             )}
           </p>
@@ -541,11 +541,7 @@ credito?.moneda ?? "ARS"    )}? La cuota será recalculada automáticamente.`
             Plan
           </p>
           <p className="mt-1 font-semibold">
-            {credito.cantidad_cuotas} cuotas de{" "}
-            {formatearImporte(
-              Number(credito.importe_cuota),
-              credito.moneda
-            )}
+            {credito.cantidad_cuotas} cuotas {cuotas.length > 0 && cuotas.every(c => Number(c.importe_original) === Number(cuotas[0].importe_original)) ? `de ${formatearImporte(Number(cuotas[0].importe_original), credito.moneda)}` : "de importes según calendario"}
           </p>
         </div>
 
@@ -825,16 +821,16 @@ credito?.moneda ?? "ARS"    )}? La cuota será recalculada automáticamente.`
 
                   <td className="p-4 text-right font-semibold whitespace-nowrap">
                     {formatearImporte(
-                      Number(cuota.saldo_pendiente),
+                      credito.estado === "anulado" ? 0 : Number(cuota.saldo_pendiente),
                       credito.moneda
                     )}
                   </td>
 
                   <td className="p-4">
-                    {textoEstadoCuota(cuota.estado)}
+                    {credito.estado === "anulado" ? "Anulada" : textoEstadoCuota(cuota.estado)}
                   </td>
                                     <td className="p-4 text-center">
-                    {cuota.estado !== "pagada" ? (
+                    {credito.estado === "anulado" ? <span className="text-sm text-gray-500">Anulada</span> : cuota.estado !== "pagada" ? (
                       <button
                         type="button"
                         onClick={() =>
