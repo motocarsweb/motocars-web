@@ -14,6 +14,7 @@ import {
 
 import {
   listarCreditos,
+  listarCuotasCredito,
   type Credito,
 } from "@/lib/service/creditos";
 
@@ -69,6 +70,9 @@ export default function CreditosPage() {
   const [creditos, setCreditos] =
     useState<Credito[]>([]);
 
+  const [planes, setPlanes] = useState<Record<number, number[]>>({});
+  const [mostrarAnulados, setMostrarAnulados] = useState(false);
+  const visibles = creditos.filter(c => mostrarAnulados || c.estado !== "anulado");
   const [clientes, setClientes] =
     useState<Cliente[]>([]);
 
@@ -98,6 +102,9 @@ export default function CreditosPage() {
           return;
         }
 
+        const calendarios = await Promise.all(creditosCargados.map(async c => [c.id, (await listarCuotasCredito(c.id)).map(q => Number(q.importe_original))] as const));
+        if (!activo) return;
+        setPlanes(Object.fromEntries(calendarios));
         setCreditos(creditosCargados);
         setClientes(clientesCargados);
       } catch (errorDesconocido) {
@@ -150,6 +157,7 @@ export default function CreditosPage() {
         }
       />
 
+      <label className="my-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={mostrarAnulados} onChange={e => setMostrarAnulados(e.target.checked)} /> Mostrar créditos anulados</label>
       {cargando && (
         <p className="text-gray-500">
           Cargando créditos...
@@ -164,7 +172,7 @@ export default function CreditosPage() {
 
       {!cargando &&
         !error &&
-        creditos.length === 0 && (
+        visibles.length === 0 && (
           <EmptyState
             titulo="No hay créditos registrados"
             descripcion="Cuando generes un préstamo o financiación aparecerá aquí."
@@ -173,7 +181,7 @@ export default function CreditosPage() {
 
       {!cargando &&
         !error &&
-        creditos.length > 0 && (
+        visibles.length > 0 && (
           <div className="overflow-x-auto rounded-xl border bg-white">
             <table className="w-full border-collapse">
               <thead className="bg-gray-50">
@@ -217,7 +225,7 @@ export default function CreditosPage() {
               </thead>
 
               <tbody>
-                {creditos.map((credito) => {
+                {visibles.map((credito) => {
                   const cliente =
                     clientesPorId.get(
                       credito.cliente_id
@@ -258,10 +266,7 @@ export default function CreditosPage() {
                       </td>
 
                       <td className="p-4 text-right whitespace-nowrap">
-                        {formatearImporte(
-                          credito.importe_cuota,
-                          credito.moneda
-                        )}
+                        {planes[credito.id]?.length ? (planes[credito.id].every(v => v === planes[credito.id][0]) ? formatearImporte(planes[credito.id][0], credito.moneda) : "Variable") : "Sin cuotas"}
                       </td>
 
                       <td className="p-4 whitespace-nowrap">
