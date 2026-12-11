@@ -56,16 +56,19 @@ before insert or update or delete on public.operaciones_financiacion
 for each row execute function public.validar_financiacion_operacion();
 
 create function public.sincronizar_credito_operacion() returns trigger
-language plpgsql security invoker set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
   plan public.operaciones_financiacion%rowtype;
   credito public.creditos%rowtype;
   total numeric;
   cantidad integer;
 begin
-  if new.estado = old.estado or new.tipo_operacion <> 'venta' then return new; end if;
   select * into plan from public.operaciones_financiacion where operacion_id = new.id;
   if not found then return new; end if;
+  if new.tipo_operacion <> 'venta' or new.cliente_id <> old.cliente_id then
+    raise exception 'Retire la financiación antes de cambiar el cliente o tipo de operación.';
+  end if;
+  if new.estado = old.estado then return new; end if;
   if not (select private.es_administrador()) then
     raise exception 'Se requiere autorización administrativa.';
   end if;
@@ -79,8 +82,8 @@ begin
     end if;
     return new;
   end if;
-  if new.estado not in ('boleto_firmado','entregada') then
-    if exists (select 1 from public.creditos where operacion_id = new.id and origen_automatico and estado <> 'anulado') and new.estado <> 'finalizada' then
+  if new.estado not in ('boleto_firmado','entregada','finalizada') then
+    if exists (select 1 from public.creditos where operacion_id = new.id and origen_automatico and estado <> 'anulado') then
       raise exception 'La operación tiene un crédito activo. Revisar antes de retroceder.';
     end if;
     return new;
@@ -103,7 +106,7 @@ begin
 end;
 $$;
 create trigger sincronizar_credito_operacion
-after update of estado on public.operaciones
+after update of estado, cliente_id, tipo_operacion on public.operaciones
 for each row execute function public.sincronizar_credito_operacion();
 
 -- Impide nuevas cobranzas o modificaciones de pagos en créditos anulados.
@@ -121,3 +124,20 @@ end;
 $$;
 create trigger validar_pago_credito_activo before insert or update on public.pagos_credito
 for each row execute function public.validar_pago_credito_activo();
+
+-- Una operación financiada confirmada se conserva como antecedente administrativo.
+create function public.proteger_eliminacion_operacion_financiada() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.operaciones_financiacion where operacion_id = old.id) then
+    if old.estado in ('borrador','presupuesto_emitido','aceptada') and not exists (select 1 from public.creditos where operacion_id = old.id) then
+      delete from public.operaciones_financiacion where operacion_id = old.id;
+    else
+      raise exception 'La operación financiada debe conservarse. Utilice la cancelación en lugar de eliminarla.';
+    end if;
+  end if;
+  return old;
+end;
+$$;
+create trigger proteger_eliminacion_operacion_financiada before delete on public.operaciones
+for each row execute function public.proteger_eliminacion_operacion_financiada();
