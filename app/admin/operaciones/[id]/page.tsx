@@ -10,6 +10,7 @@ import {
 import { useParams, useRouter } from "next/navigation";
 
 import PageHeader from "@/componentes/admin/PageHeader";
+import FinanciacionOperacion from "@/componentes/admin/FinanciacionOperacion";
 
 import {
   obtenerCliente,
@@ -1884,6 +1885,7 @@ const [
 
 
       <div className="mx-auto grid max-w-5xl gap-6">
+        {operacion.tipo_operacion === "venta" && <FinanciacionOperacion key={operacion.id} id={operacion.id} estado={operacion.estado} />}
         <section className="rounded-xl border bg-white p-5">
           <h2 className="text-lg font-semibold">Estado de la operación</h2>
           <p className="mt-1 text-sm text-gray-600">El estado se cambia manualmente. Emitir un boleto no significa que esté firmado ni que el vehículo se haya entregado.</p>
