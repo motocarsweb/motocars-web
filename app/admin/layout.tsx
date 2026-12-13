@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Car,
+  BarChart3,
   CircleDollarSign,
   FileText,
   Receipt,
@@ -35,6 +36,11 @@ const menuItems: MenuItem[] = [
     href: "/admin/dashboard",
     label: "Dashboard",
     icon: <LayoutDashboard size={19} strokeWidth={2} />,
+  },
+  {
+    href: "/admin/estadisticas",
+    label: "Estadísticas",
+    icon: <BarChart3 size={19} strokeWidth={2} />,
   },
   {
     href: "/admin/referidos",
