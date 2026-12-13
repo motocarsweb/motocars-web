@@ -40,7 +40,9 @@ export default function CapturarMetricaComercial() {
       if (!(enlace instanceof HTMLAnchorElement)) return;
       const url = new URL(enlace.href);
       if (!["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname)) return;
-      void registrar("whatsapp", unidadDeRuta(pathname!));
+      const tarjeta = enlace.closest("[data-metrica-unidad]");
+      const unidadTarjeta = tarjeta?.getAttribute("data-metrica-unidad");
+      void registrar("whatsapp", unidadTarjeta || unidadDeRuta(pathname!));
     }
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
