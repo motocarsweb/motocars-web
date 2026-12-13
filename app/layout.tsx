@@ -1,7 +1,7 @@
 
 import type { Metadata } from "next";
 import { Exo_2 } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
+import AnalyticsPublico from "@/componentes/AnalyticsPublico";
 import { Suspense } from "react";
 import CapturarReferido from "@/componentes/CapturarReferido";
 import { ThemeProvider } from "@/componentes/theme/ThemeProvider";
@@ -70,7 +70,7 @@ export default function RootLayout({
   </Suspense>
 
   <ThemeProvider>{children}</ThemeProvider>
-  <Analytics />
+  <AnalyticsPublico />
       </body>
     </html>
   );
