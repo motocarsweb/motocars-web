@@ -91,6 +91,7 @@ export default function MotoCard({
 
   return (
     <article
+      data-metrica-unidad={`moto:${moto.id}`}
       style={{
         overflow: "hidden",
         border: "1px solid #e2e8f0",
