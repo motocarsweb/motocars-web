@@ -218,6 +218,7 @@ export default async function MotosStock({
                   return (
                     <article
                       key={moto.id}
+                      data-metrica-unidad={`moto:${moto.id}`}
                       style={{
                         overflow: "hidden",
                         border: "1px solid #e2e8f0",
