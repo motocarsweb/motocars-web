@@ -53,11 +53,11 @@ export default function EstadisticasPage() {
         }
         const desde=inicio+"T00:00:00-03:00", hasta=desplazar(fin,1)+"T00:00:00-03:00";
         const [c,v]=await Promise.all([
-          supabase.from("solicitudes_credito").select("id",{count:"exact",head:true}).gte("created_at",desde).lt("created_at",hasta),
+          supabase.rpc("contar_solicitudes_credito_estadisticas",{p_desde:desde,p_hasta:hasta}),
           supabase.from("solicitudes_venta_web").select("id",{count:"exact",head:true}).gte("fecha_solicitud",desde).lt("fecha_solicitud",hasta)
         ]);
-        if(c.error)throw c.error;
-        if(v.error)throw v.error;
+        if(c.error)throw new Error("Solicitudes de crédito: "+(c.error.message||c.error.code||"Error de acceso"));
+        if(v.error)throw new Error("Solicitudes de venta: "+(v.error.message||v.error.code||"Error de acceso"));
         const refs:Referido[]=[];
         for(let offset=0;;offset+=500){
           const {data,error}=await supabase.from("referidos_metricas_diarias").select("codigo_referido,visitas,clics_whatsapp").gte("fecha",inicio).lte("fecha",fin).order("fecha").order("codigo_referido").range(offset,offset+499);
@@ -66,7 +66,7 @@ export default function EstadisticasPage() {
           if((data??[]).length<500)break;
         }
         if(!vigente)return;
-        setMetricas(filas);setUnidades(nombres);setReferidos(refs);setCreditos(c.count??0);setVentas(v.count??0);setEstado("");
+        setMetricas(filas);setUnidades(nombres);setReferidos(refs);setCreditos(Number(c.data??0));setVentas(v.count??0);setEstado("");
       } catch(e) {if(vigente)setEstado("No se pudieron cargar las estadísticas: "+(e && typeof e==="object" && "message" in e ? String(e.message):"Error de consulta"));}
     }
     void cargar();return()=>{vigente=false;};
