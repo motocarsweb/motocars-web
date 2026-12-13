@@ -49,7 +49,7 @@ export default function VehicleCard({ vehicle }: VehicleCardProps) {
 
   
   return (
-    <article className="vehicle-card">
+    <article className="vehicle-card" data-metrica-unidad={`auto:${vehicle.id}`}>
       <Link
         href={`/vehiculos/${vehicle.id}`}
         className="vehicle-image"
