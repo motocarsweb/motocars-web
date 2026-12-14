@@ -151,6 +151,11 @@ function formatearFecha(
   fecha: string
 
 ) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    const [anio, mes, dia] = fecha.split("-");
+    return `${dia}/${mes}/${anio}`;
+  }
+
 
   return new Intl.DateTimeFormat(
 
