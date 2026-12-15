@@ -131,6 +131,57 @@ function formatearFecha(fecha: string) {
 }
 
 
+function normalizarBusqueda(valor: string) {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+
+function coincideBusqueda(
+  operacion: Operacion,
+  cliente: Cliente | undefined,
+  vehiculo: VehiculoSupabase | undefined,
+  busqueda: string
+) {
+  const consulta = normalizarBusqueda(busqueda);
+  if (!consulta) return true;
+
+  // Un ID interno se busca explícitamente, para no confundirlo con el número comercial.
+  const idInterno = consulta.match(/^id(?: interno)?[\s#:-]+(\d+)$/);
+  if (idInterno) {
+    return String(operacion.id) === idInterno[1].replace(/^0+(?=\d)/, "");
+  }
+
+  const numero = normalizarBusqueda(operacion.numero ?? "");
+  const numeroComercial = numero.match(/^(?:op[\s-]*)?(\d+)$/);
+  const consultaNumero = consulta.match(/^(?:op[\s-]*)?(\d+)$/);
+  if (consultaNumero) {
+    const mismoNumero =
+      numeroComercial?.[1].replace(/^0+(?=\d)/, "") ===
+      consultaNumero[1].replace(/^0+(?=\d)/, "");
+    if (mismoNumero) return true;
+    // Al escribir el prefijo OP, también permitimos coincidencias parciales.
+    if (consulta.startsWith("op")) {
+      return numero.replace(/[\s-]/g, "").includes(consulta.replace(/[\s-]/g, ""));
+    }
+    return false;
+  }
+
+  const datos = normalizarBusqueda([
+    numero || "sin número",
+    obtenerNombreCliente(cliente),
+    obtenerNombreVehiculo(vehiculo),
+    operacion.dominio,
+    vehiculo?.dominio,
+  ].filter(Boolean).join(" "));
+
+  return consulta.split(/\s+/).every((palabra) => datos.includes(palabra));
+}
+
+
 export default function OperacionesPage() {
   const barraSuperiorRef = useRef<HTMLDivElement>(null);
   const tablaDesplazableRef = useRef<HTMLDivElement>(null);
@@ -177,6 +228,8 @@ export default function OperacionesPage() {
   ] = useState<
     "todas" | TipoOperacion
   >("todas");
+
+  const [busqueda, setBusqueda] = useState("");
 
 
   useEffect(() => {
@@ -237,41 +290,31 @@ export default function OperacionesPage() {
   }, []);
 
 
-  const operacionesFiltradas =
-    useMemo(() => {
-      if (filtroTipo === "todas") {
-        return operaciones;
-      }
+  const clientesPorId = useMemo(
+    () => new Map(clientes.map((cliente) => [cliente.id, cliente])),
+    [clientes]
+  );
 
-      return operaciones.filter(
-        (operacion) =>
-          operacion.tipo_operacion ===
-          filtroTipo
-      );
-    }, [
-      operaciones,
-      filtroTipo,
-    ]);
+  const vehiculosPorId = useMemo(
+    () => new Map(vehiculos.map((vehiculo) => [vehiculo.id, vehiculo])),
+    [vehiculos]
+  );
 
+  const operacionesFiltradas = useMemo(
+    () =>
+      operaciones.filter((operacion) =>
+        (filtroTipo === "todas" || operacion.tipo_operacion === filtroTipo) &&
+        coincideBusqueda(
+          operacion,
+          clientesPorId.get(operacion.cliente_id),
+          vehiculosPorId.get(operacion.vehiculo_id),
+          busqueda
+        )
+      ),
+    [operaciones, filtroTipo, busqueda, clientesPorId, vehiculosPorId]
+  );
 
-  function buscarCliente(
-    clienteId: number
-  ) {
-    return clientes.find(
-      (cliente) =>
-        cliente.id === clienteId
-    );
-  }
-
-
-  function buscarVehiculo(
-    vehiculoId: number
-  ) {
-    return vehiculos.find(
-      (vehiculo) =>
-        vehiculo.id === vehiculoId
-    );
-  }
+  const tieneFiltros = filtroTipo !== "todas" || busqueda.trim() !== "";
 
 
   return (
@@ -310,7 +353,7 @@ export default function OperacionesPage() {
 
       {/* FILTROS */}
 
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         {[
           {
             valor: "todas",
@@ -332,6 +375,7 @@ export default function OperacionesPage() {
           <button
             key={opcion.valor}
             type="button"
+            aria-pressed={filtroTipo === opcion.valor}
             onClick={() =>
               setFiltroTipo(
                 opcion.valor as
@@ -349,6 +393,35 @@ export default function OperacionesPage() {
             {opcion.etiqueta}
           </button>
         ))}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <input
+            type="search"
+            aria-label="Buscar por número, cliente o vehículo"
+            placeholder="Buscar por N.º de operación, cliente o vehículo"
+            value={busqueda}
+            onChange={(evento) => setBusqueda(evento.target.value)}
+            className="w-full min-w-0 max-w-xl rounded-lg border bg-white px-3 py-2 text-sm"
+          />
+          {busqueda && (
+            <button
+              type="button"
+              onClick={() => setBusqueda("")}
+              className="rounded-lg border px-3 py-2 text-sm"
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
+        {!cargando && !error && (
+          <span className="shrink-0 text-sm text-gray-600" aria-live="polite">
+            {tieneFiltros
+              ? `${operacionesFiltradas.length} de ${operaciones.length} operaciones`
+              : `${operaciones.length} ${operaciones.length === 1 ? "operación" : "operaciones"}`}
+          </span>
+        )}
       </div>
 
 
@@ -376,8 +449,10 @@ export default function OperacionesPage() {
         !error &&
         operacionesFiltradas.length === 0 && (
           <EmptyState
-            titulo="No hay operaciones"
-            descripcion="Cuando registres una operación aparecerá aquí."
+            titulo={tieneFiltros ? "No se encontraron operaciones" : "No hay operaciones"}
+            descripcion={tieneFiltros
+              ? "Probá otro número comercial, cliente o vehículo, o cambiá el filtro de tipo."
+              : "Cuando registres una operación aparecerá aquí."}
           />
         )}
 
@@ -395,28 +470,28 @@ export default function OperacionesPage() {
               aria-label="Desplazamiento horizontal de operaciones"
               style={{ height: 18 }}
             >
-              <div style={{ width: "max(100%, 1080px)", height: 1 }} />
+              <div style={{ width: "max(100%, 1200px)", height: 1 }} />
             </div>
             <div
               ref={tablaDesplazableRef}
               onScroll={() => sincronizarDesplazamiento("tabla")}
               className="tabla-operaciones-scroll rounded-xl border bg-white"
             >
-            <table className="w-full table-fixed border-collapse" style={{ width: "100%", minWidth: 1080, borderCollapse: "collapse" }}>
+            <table className="w-full table-fixed border-collapse" style={{ width: "100%", minWidth: 1200, borderCollapse: "collapse" }}>
               <colgroup>
-                <col style={{ width: "7%" }} />
+                <col style={{ width: "12%" }} />
                 <col style={{ width: "11%" }} />
                 <col style={{ width: "18%" }} />
-                <col style={{ width: "24%" }} />
-                <col style={{ width: "14%" }} />
-                <col style={{ width: "12%" }} />
-                <col style={{ width: "9%" }} />
-                <col style={{ width: "6%" }} />
+                <col style={{ width: "22%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "8%" }} />
+                <col style={{ width: "5%" }} />
               </colgroup>
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-3 py-4 text-left whitespace-nowrap" style={{ padding: "12px 10px", verticalAlign: "middle" }}>
-                    Operación
+                    N.º operación
                   </th>
 
                   <th className="px-3 py-4 text-left" style={{ padding: "12px 10px", verticalAlign: "middle" }}>
@@ -453,14 +528,10 @@ export default function OperacionesPage() {
                 {operacionesFiltradas.map(
                   (operacion) => {
                     const cliente =
-                      buscarCliente(
-                        operacion.cliente_id
-                      );
+                      clientesPorId.get(operacion.cliente_id);
 
                     const vehiculo =
-                      buscarVehiculo(
-                        operacion.vehiculo_id
-                      );
+                      vehiculosPorId.get(operacion.vehiculo_id);
 
                     return (
                       <tr
@@ -468,7 +539,18 @@ export default function OperacionesPage() {
                         className="border-t hover:bg-gray-50"
                       >
                         <td className="px-3 py-4 font-semibold whitespace-nowrap" style={{ padding: "10px", verticalAlign: "middle" }}>
-                          {operacion.id}
+                          <Link
+                            href={`/admin/operaciones/${operacion.id}`}
+                            className="text-blue-700 hover:underline"
+                            title={`ID interno: ${operacion.id}`}
+                          >
+                            {operacion.numero?.trim() || "Sin número"}
+                          </Link>
+                          {!operacion.numero?.trim() && (
+                            <span className="block text-xs font-normal text-gray-500">
+                              ID interno: {operacion.id}
+                            </span>
+                          )}
                         </td>
 
                         <td className="px-3 py-4 whitespace-nowrap" style={{ padding: "10px", verticalAlign: "middle" }}>
