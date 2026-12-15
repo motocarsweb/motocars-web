@@ -10,6 +10,7 @@ import { useParams } from "next/navigation";
 
 
 
+import { DatosGaranteBoleto, FirmaGaranteBoleto } from "@/componentes/documentos/GaranteBoleto";
 import MotoCarsDocumentoLayout from "@/componentes/documentos/MotoCarsDocumentoLayout";
 
 import DetallePagoOperacion from "@/componentes/documentos/DetallePagoOperacion";
@@ -935,7 +936,24 @@ export default function Boleto0KmPage() {
 
 }
 
-      `}</style>
+      
+        .firmas-0km.con-garante {
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 16px !important;
+          margin-top: 42px !important;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        .firmas-0km.con-garante > div { min-width: 0; overflow-wrap: anywhere; }
+        @media print {
+          .firmas-0km.con-garante { margin-top: 13mm !important; }
+        }
+
+        .clausula-gestoria-personalizada {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+`}</style>
 
 
 
@@ -1486,7 +1504,7 @@ export default function Boleto0KmPage() {
 
 
 
-          <p>
+          <p className={operacion.datos_boleto_venta?.clausula_gestoria ? "clausula-gestoria-personalizada" : undefined}>
 
             <strong>
 
@@ -1494,13 +1512,13 @@ export default function Boleto0KmPage() {
 
             </strong>{" "}
 
-            {operacion.inscripcion_a_cargo_de ===
+            {operacion.datos_boleto_venta?.clausula_gestoria || (operacion.inscripcion_a_cargo_de ===
 
             "comprador"
 
               ? "La inscripción inicial de la unidad 0 km será realizada por EL COMPRADOR."
 
-              : "La inscripción inicial de la unidad 0 km será gestionada por la Gestoría de la Concesionaria."}
+              : "La inscripción inicial de la unidad 0 km será gestionada por la Gestoría de la Concesionaria.")}
 
           </p>
 
@@ -1628,6 +1646,7 @@ export default function Boleto0KmPage() {
 
 
 
+          <DatosGaranteBoleto garante={operacion.datos_boleto_venta?.garante} />
           <p
 
             style={{
@@ -1660,7 +1679,7 @@ export default function Boleto0KmPage() {
 
 
 
-          <div className="firmas-0km">
+          <div className={`firmas-0km${operacion.datos_boleto_venta?.garante ? " con-garante" : ""}`}>
 
             <div className="firma-0km">
 
@@ -1705,6 +1724,7 @@ export default function Boleto0KmPage() {
               MotoCars Concesionaria
 
             </div>
+            <FirmaGaranteBoleto garante={operacion.datos_boleto_venta?.garante} clase="firma-0km" />
 
           </div>
 
@@ -1733,3 +1753,4 @@ export default function Boleto0KmPage() {
   );
 
 }
+

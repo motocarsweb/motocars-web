@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
+import { DatosGaranteBoleto, FirmaGaranteBoleto } from "@/componentes/documentos/GaranteBoleto";
 import MotoCarsDocumentoLayout from "@/componentes/documentos/MotoCarsDocumentoLayout";
 import DetallePagoOperacion from "@/componentes/documentos/DetallePagoOperacion";
 import {
@@ -791,7 +792,24 @@ function agregarTransferenciaPago() {
             gap: 30px;
           }
         }
-      `}</style>
+      
+        .firmas-0km.con-garante {
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 16px !important;
+          margin-top: 42px !important;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        .firmas-0km.con-garante > div { min-width: 0; overflow-wrap: anywhere; }
+        @media print {
+          .firmas-0km.con-garante { margin-top: 13mm !important; }
+        }
+
+        .clausula-gestoria-personalizada {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+`}</style>
 
       <div className="barra-documento no-imprimir">
         <Link
@@ -1276,21 +1294,11 @@ function agregarTransferenciaPago() {
             d) Duplicado de llave.
           </p>
 
-          <p>
+          <p className={operacion.datos_boleto_venta?.clausula_gestoria ? "clausula-gestoria-personalizada" : undefined}>
             <strong>
               6)
             </strong>{" "}
-            Los gastos de gestoría
-            correspondientes a la
-            inscripción de la unidad
-            adquirida por EL COMPRADOR
-            serán gestionados por la
-            Gestoría de la Concesionaria y
-            se componen de aranceles
-            registrales, formularios,
-            sellados provinciales, carpeta
-            prendaria —si correspondiera—
-            y honorarios.
+            {operacion.datos_boleto_venta?.clausula_gestoria || "Los gastos de gestoría correspondientes a la inscripción de la unidad adquirida por EL COMPRADOR serán gestionados por la Gestoría de la Concesionaria y se componen de aranceles registrales, formularios, sellados provinciales, carpeta prendaria —si correspondiera— y honorarios."}
           </p>
 
           {operacion.gastos_gestoria_incluidos ? (
@@ -1354,6 +1362,7 @@ function agregarTransferenciaPago() {
             </div>
           )}
 
+          <DatosGaranteBoleto garante={operacion.datos_boleto_venta?.garante} />
           <p
             style={{
               marginTop: 10,
@@ -1370,7 +1379,7 @@ function agregarTransferenciaPago() {
             .
           </p>
 
-          <div className="firmas-0km">
+          <div className={`firmas-0km${operacion.datos_boleto_venta?.garante ? " con-garante" : ""}`}>
             <div className="firma-0km">
               EL COMPRADOR
               <br />
@@ -1393,6 +1402,7 @@ function agregarTransferenciaPago() {
 
               MotoCars Concesionaria
             </div>
+            <FirmaGaranteBoleto garante={operacion.datos_boleto_venta?.garante} clase="firma-0km" />
           </div>
         </section>
       </MotoCarsDocumentoLayout>

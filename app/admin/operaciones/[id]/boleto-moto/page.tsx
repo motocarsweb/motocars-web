@@ -18,6 +18,7 @@ import { useParams } from "next/navigation";
 
 
 
+import { DatosGaranteBoleto, FirmaGaranteBoleto } from "@/componentes/documentos/GaranteBoleto";
 import MotoCarsDocumentoLayout from "@/componentes/documentos/MotoCarsDocumentoLayout";
 
 
@@ -1391,7 +1392,14 @@ margin-right: 6mm;
 
         }
 
-      `}</style>
+      
+        .documento-motocars .firma-moto.con-garante {
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 4mm !important;
+        }
+        .documento-motocars .firma-moto.con-garante .logos-moto { gap: 2mm; }
+        .documento-motocars .firma-moto.con-garante .logos-moto img { max-width: 22mm; }
+`}</style>
 
 
 
@@ -2524,6 +2532,12 @@ margin-right: 6mm;
 
 
         : "A definir"}
+    {operacion.datos_boleto_venta?.clausula_gestoria && (
+      <p style={{ marginTop: 4, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+        {operacion.datos_boleto_venta.clausula_gestoria}
+      </p>
+    )}
+
 
 
 
@@ -2583,7 +2597,8 @@ margin-right: 6mm;
 
 
 
-                <div className="firma-moto">
+                <DatosGaranteBoleto garante={operacion.datos_boleto_venta?.garante} />
+                <div className={`firma-moto${operacion.datos_boleto_venta?.garante ? " con-garante" : ""}`}>
           <div className="firma-marca">
             <div className="linea-firma-moto" />
             <span>Firma vendedor — RVM PATAGONIA</span>
@@ -2596,6 +2611,7 @@ margin-right: 6mm;
             <div className="linea-firma-moto" />
             <span>Firma y aclaración del comprador</span>
           </div>
+          <FirmaGaranteBoleto garante={operacion.datos_boleto_venta?.garante} clase="firma-comprador" moto />
         </div>
 </MotoCarsDocumentoLayout>
 

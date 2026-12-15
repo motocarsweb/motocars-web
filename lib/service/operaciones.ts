@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { DatosBoletoVenta } from "@/lib/service/datos-boleto-venta";
 
 export type TipoOperacion =
   | "venta"
@@ -69,6 +70,8 @@ clausula_compra_2: string | null;
 clausula_compra_3: string | null;
 clausula_compra_4: string | null;
 clausula_compra_5: string | null;
+
+  datos_boleto_venta?: DatosBoletoVenta | null;
 
   gastos_gestoria: number;
   gastos_gestoria_incluidos: boolean;
@@ -644,3 +647,4 @@ export async function eliminarOperacionCompleta(
     );
   }
 }
+

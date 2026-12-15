@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 
 import PageHeader from "@/componentes/admin/PageHeader";
 import FinanciacionOperacion from "@/componentes/admin/FinanciacionOperacion";
+import DatosBoletoVenta from "@/componentes/admin/DatosBoletoVenta";
 
 import {
   obtenerCliente,
@@ -1885,6 +1886,19 @@ const [
 
 
       <div className="mx-auto grid max-w-5xl gap-6">
+        {esVenta && (
+          <DatosBoletoVenta
+            key={operacion.id}
+            operacion={operacion}
+            comprador={cliente}
+            modelo={vehiculo.tipo?.trim().toLowerCase() === "moto"
+              ? "moto"
+              : vehiculoPrincipalEsUsado
+                ? tienePermuta ? "usado-permuta" : "usado"
+                : tienePermuta ? "0km-permuta" : "0km"}
+            onSaved={(datos) => setOperacion((anterior) => anterior ? { ...anterior, datos_boleto_venta: datos } : anterior)}
+          />
+        )}
         {operacion.tipo_operacion === "venta" && <FinanciacionOperacion key={operacion.id} id={operacion.id} estado={operacion.estado} />}
         <section className="rounded-xl border bg-white p-5">
           <h2 className="text-lg font-semibold">Estado de la operación</h2>
@@ -3325,3 +3339,4 @@ const [
     </main>
   );
 }
+

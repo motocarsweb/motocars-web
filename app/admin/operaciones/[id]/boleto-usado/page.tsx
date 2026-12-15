@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
+import { DatosGaranteBoleto, FirmaGaranteBoleto } from "@/componentes/documentos/GaranteBoleto";
 import MotoCarsDocumentoLayout from "@/componentes/documentos/MotoCarsDocumentoLayout";
 import DetallePagoOperacion from "@/componentes/documentos/DetallePagoOperacion";
 import {
@@ -477,7 +478,33 @@ async function guardarDocumentacion() {
             gap: 30px;
           }
         }
-      `}</style>
+      
+        .firmas-usado.con-garante {
+          grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          gap: 16px !important;
+          margin-top: 42px !important;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        .firmas-usado.con-garante > div { min-width: 0; overflow-wrap: anywhere; }
+        @media print {
+          .firmas-usado.con-garante { margin-top: 13mm !important; }
+        }
+
+        .clausula-gestoria-personalizada {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        @media print {
+          .documento-motocars:has(.con-garante),
+          .documento-motocars:has(.clausula-gestoria-personalizada) {
+            height: auto !important;
+            min-height: 285mm !important;
+            overflow: visible !important;
+          }
+        }
+`}</style>
 
 <div
   className="no-imprimir"
@@ -908,13 +935,9 @@ async function guardarDocumentacion() {
 </p>
 
 
-<p>
+<p className={operacion.datos_boleto_venta?.clausula_gestoria ? "clausula-gestoria-personalizada" : undefined}>
   <strong>3)</strong>{" "}
-  Los gastos de gestoría correspondientes a la inscripción de la
-  unidad adquirida por EL COMPRADOR serán gestionados por la
-  Gestoría de la Concesionaria y se componen de aranceles
-  registrales, formularios, sellados provinciales, carpeta prendaria
-  —si correspondiera— y honorarios.
+  {operacion.datos_boleto_venta?.clausula_gestoria || "Los gastos de gestoría correspondientes a la inscripción de la unidad adquirida por EL COMPRADOR serán gestionados por la Gestoría de la Concesionaria y se componen de aranceles registrales, formularios, sellados provinciales, carpeta prendaria —si correspondiera— y honorarios."}
 </p>
 
 {operacion.gastos_gestoria_incluidos ? (
@@ -951,10 +974,9 @@ async function guardarDocumentacion() {
 
 <p>
   <strong>5)</strong>{" "}
-  EL COMPRADOR declara haber sido informado de que la transferencia
-  dominial de la unidad se encuentra en inicio de trámite y se le
-  emite la respectiva Constancia de Transferencia en Trámite para ser
-  presentada a quien corresponda.
+  {operacion.datos_boleto_venta?.clausula_gestoria
+    ? "La transferencia dominial de la unidad se realizará conforme a las condiciones de gestoría indicadas en el punto 3)."
+    : "EL COMPRADOR declara haber sido informado de que la transferencia dominial de la unidad se encuentra en inicio de trámite y se le emite la respectiva Constancia de Transferencia en Trámite para ser presentada a quien corresponda."}
 </p>
 
 <p>
@@ -976,7 +998,8 @@ async function guardarDocumentacion() {
   </div>
 )}
 
-<p style={{ marginTop: 13 }}>
+<DatosGaranteBoleto garante={operacion.datos_boleto_venta?.garante} />
+          <p style={{ marginTop: 13 }}>
   Se firman dos ejemplares de un mismo tenor y a un solo efecto en
   la ciudad de Neuquén, a los{" "}
   <strong>
@@ -986,7 +1009,7 @@ async function guardarDocumentacion() {
   </strong>
   .
 </p>
-          <div className="firmas-usado" style={{ transform: "translateY(25px)" }}>
+          <div className={`firmas-usado${operacion.datos_boleto_venta?.garante ? " con-garante" : ""}`} style={{ transform: operacion.datos_boleto_venta?.garante ? undefined : "translateY(25px)" }}>
             <div className="firma-usado">
               EL COMPRADOR
               <br />
@@ -1009,6 +1032,7 @@ async function guardarDocumentacion() {
 
               MotoCars Concesionaria
             </div>
+            <FirmaGaranteBoleto garante={operacion.datos_boleto_venta?.garante} clase="firma-usado" />
           </div>
         </section>
       </MotoCarsDocumentoLayout>
@@ -1021,3 +1045,4 @@ async function guardarDocumentacion() {
     </>
   );
 }
+
