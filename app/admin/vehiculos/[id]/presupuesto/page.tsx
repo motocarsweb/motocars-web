@@ -3,10 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import MotoCarsDocumentoLayout from "@/componentes/documentos/MotoCarsDocumentoLayout";
 import {
   crearPresupuesto,
+  type Presupuesto,
 } from "@/lib/service/presupuestos";
 import {
   obtenerVehiculoPorId,
@@ -47,6 +48,7 @@ function nombreVehiculo(vehiculo: VehiculoSupabase) {
 
 export default function PresupuestoVehiculoPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
 
   const [vehiculo, setVehiculo] =
     useState<VehiculoSupabase | null>(null);
@@ -57,7 +59,7 @@ export default function PresupuestoVehiculoPage() {
     useState(false);
 
   const [presupuestoGuardado, setPresupuestoGuardado] =
-    useState(false);
+    useState<Presupuesto | null>(null);
 
   const [errorGuardado, setErrorGuardado] =
     useState("");
@@ -164,7 +166,7 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
   ]);
 
     async function guardarPresupuesto() {
-    if (presupuestoGuardado) {
+    if (guardandoPresupuesto || presupuestoGuardado) {
       return;
     }
     if (!vehiculo) {
@@ -184,7 +186,7 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
     setErrorGuardado("");
 
     try {
-      await crearPresupuesto({
+      const nuevoPresupuesto = await crearPresupuesto({
         vehiculo_id: vehiculo.id,
 
         nombre_cliente: cliente,
@@ -232,7 +234,8 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
             .slice(0, 10),
       });
 
-      setPresupuestoGuardado(true);
+      setPresupuestoGuardado(nuevoPresupuesto);
+      router.replace(`/admin/presupuestos/${nuevoPresupuesto.id}/documento`);
     } catch (errorDesconocido) {
       setErrorGuardado(
         errorDesconocido instanceof Error
@@ -300,6 +303,7 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
         }
 
         .barra-presupuesto {
+          flex-wrap: wrap;
           width: min(210mm, calc(100% - 32px));
           margin: 24px auto 12px;
           display: flex;
@@ -310,6 +314,7 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
 
         .barra-acciones {
           display: flex;
+          flex-wrap: wrap;
           gap: 10px;
         }
 
@@ -634,38 +639,57 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
       `}</style>
 
       <div className="barra-presupuesto no-imprimir">
-        <Link
-          href={`/admin/vehiculos/${vehiculo.id}`}
-          className="boton-presupuesto"
-        >
-          Volver al vehículo
-        </Link>
+        <div className="barra-acciones">
+          <Link
+            href="/admin/presupuestos"
+            className="boton-presupuesto"
+          >
+            Volver a presupuestos
+          </Link>
+          <Link
+            href={`/admin/vehiculos/${vehiculo.id}`}
+            className="boton-presupuesto"
+          >
+            Volver al vehículo
+          </Link>
+        </div>
 
         <div className="barra-acciones">
-          <button
-            type="button"
-            className="boton-presupuesto boton-principal"
-            onClick={() => window.print()}
-          >
-                      <button
-            type="button"
-            className="boton-presupuesto"
-            onClick={guardarPresupuesto}
-            disabled={
-              guardandoPresupuesto ||
-              presupuestoGuardado
-            }
-          >
-            {guardandoPresupuesto
-              ? "Guardando..."
-              : presupuestoGuardado
-                ? "Presupuesto guardado"
-                : "Guardar presupuesto"}
-          </button>
-            Imprimir / Guardar PDF
-          </button>
+          {presupuestoGuardado ? (
+            <Link
+              href={`/admin/presupuestos/${presupuestoGuardado.id}/documento`}
+              className="boton-presupuesto boton-principal"
+            >
+              Abrir presupuesto guardado
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="boton-presupuesto boton-principal"
+              onClick={guardarPresupuesto}
+              disabled={guardandoPresupuesto}
+            >
+              {guardandoPresupuesto ? "Guardando..." : "Guardar y emitir presupuesto"}
+            </button>
+          )}
+          {!presupuestoGuardado && (
+            <button
+              type="button"
+              className="boton-presupuesto"
+              onClick={() => window.print()}
+              disabled={guardandoPresupuesto}
+            >
+              Imprimir borrador
+            </button>
+          )}
         </div>
       </div>
+
+      {errorGuardado && (
+        <div className="editor-presupuesto no-imprimir" role="alert" style={{ color: "#b91c1c" }}>
+          {errorGuardado}
+        </div>
+      )}
 
       <section className="editor-presupuesto no-imprimir">
         <h2 className="editor-titulo">
@@ -891,7 +915,7 @@ const [permutaKilometros, setPermutaKilometros] = useState("");
 
       <MotoCarsDocumentoLayout
   titulo="Presupuesto"
-  numero={`VEH-${vehiculo.id}`}
+  numero={presupuestoGuardado?.numero || "BORRADOR"}
   fecha={formatearFecha(fechaActual)}
 >
   <section className="seccion-presupuesto">
