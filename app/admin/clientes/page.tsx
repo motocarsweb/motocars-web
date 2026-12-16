@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import { useEffect, useMemo, useState } from "react";
 
 import EmptyState from "@/componentes/admin/EmptyState";
@@ -52,6 +54,7 @@ function nombreListadoCliente(cliente: Cliente) {
 }
 
 export default function ClientesPage() {
+  const { esAdministrador } = usePermisosAdmin();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const clientesOrdenados = useMemo(
     () => [...clientes].sort((a, b) =>
@@ -226,13 +229,13 @@ export default function ClientesPage() {
       Editar
     </Link>
 
-    <button
+    {esAdministrador && <button
       type="button"
       onClick={() => confirmarEliminarCliente(cliente)}
       className="inline-flex rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
     >
       Eliminar
-    </button>
+    </button>}
   </div>
 </td>
                 </tr>

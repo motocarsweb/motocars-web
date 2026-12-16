@@ -20,47 +20,24 @@ type Campo = (typeof CAMPOS)[number];
 
 async function autorizar() {
   const supabase = await crearSupabaseServer();
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    return false;
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) return null;
+  const { data: perfil, error: errorPerfil } = await supabase.from("usuarios_permisos")
+    .select("rol, activo, codigo_referido").eq("user_id", user.id).maybeSingle();
+  if (errorPerfil || !perfil?.activo) return null;
+  if (perfil.rol === "administrador") {
+    // Conserva la vía actual del administrador mientras se despliega la migración.
+    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: legado, error: errorLegado } = await admin.from("usuarios_admin")
+      .select("user_id").eq("user_id", user.id).eq("rol", "administrador").eq("activo", true).maybeSingle();
+    return !errorLegado && legado ? admin : null;
   }
-
-  const { data: permiso, error: errorPermiso } =
-    await clienteAdmin()
-      .from("usuarios_admin")
-      .select("rol, activo")
-      .eq("user_id", user.id)
-      .eq("rol", "administrador")
-      .eq("activo", true)
-      .maybeSingle();
-
-  if (errorPermiso || !permiso) {
-    return false;
-  }
-
-  return true;
-}
-
-
-function clienteAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !key) {
-    throw new Error("Falta configuración de Supabase.");
-  }
-
-  return createClient(url, key, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
+  if (perfil.rol !== "vendedor" || !perfil.codigo_referido) return null;
+  const { data: permiso } = await supabase.from("usuarios_modulos")
+    .select("modulos").eq("user_id", user.id).maybeSingle();
+  return permiso?.modulos?.includes("operaciones") ? supabase : null;
 }
 
 function validarId(valor: unknown): number | null {
@@ -73,7 +50,8 @@ function validarId(valor: unknown): number | null {
 
 export async function GET(request: NextRequest) {
   try {
-    if (!(await autorizar())) {
+    const cliente = await autorizar();
+    if (!cliente) {
       return NextResponse.json(
         { error: "No autorizado." },
         { status: 401 }
@@ -91,7 +69,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { data, error } = await clienteAdmin()
+    const { data, error } = await cliente
       .from("documentacion_entrega_operacion")
       .select(
         "operacion_id, cedula_identificacion, seguro_provisorio, copia_titulo, duplicado_llaves, manuales, verificacion_vehicular, detalle_servicios, observaciones, documentacion_pendiente_permuta"
@@ -114,7 +92,8 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    if (!(await autorizar())) {
+    const cliente = await autorizar();
+    if (!cliente) {
       return NextResponse.json(
         { error: "No autorizado." },
         { status: 401 }
@@ -175,7 +154,7 @@ export async function PUT(request: NextRequest) {
       registro.documentacion_pendiente_permuta = body.documentacion_pendiente_permuta;
     }
 
-    const admin = clienteAdmin();
+    const admin = cliente;
 
     const { data: operacion, error: errorOperacion } =
       await admin
@@ -213,3 +192,4 @@ export async function PUT(request: NextRequest) {
     );
   }
 }
+

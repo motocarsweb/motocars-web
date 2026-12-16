@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { modulosValidos, tieneRutaVendedor } from "@/lib/permisos-admin";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
@@ -70,11 +71,14 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (perfil.rol === "vendedor" &&
-        (!["/admin/referidos", "/admin/red-comercial", "/admin/red-comercial/contactos", "/admin/red-comercial/busquedas", "/admin/red-comercial/captaciones", "/admin/red-comercial/oportunidades"].includes(pathname) || !perfil.codigo_referido)) {
-      const url = request.nextUrl.clone();
-      url.pathname = perfil.codigo_referido ? "/admin/referidos" : "/admin/login";
-      return NextResponse.redirect(url);
+    if (perfil.rol === "vendedor") {
+      const { data: permiso } = await supabase.from("usuarios_modulos")
+        .select("modulos").eq("user_id", user.id).maybeSingle();
+      if (!perfil.codigo_referido || !tieneRutaVendedor(pathname, modulosValidos(permiso?.modulos))) {
+        const url = request.nextUrl.clone();
+        url.pathname = perfil.codigo_referido ? "/admin/referidos" : "/admin/login";
+        return NextResponse.redirect(url);
+      }
     }
   }
 

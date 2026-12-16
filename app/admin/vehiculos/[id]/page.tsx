@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
@@ -105,6 +107,7 @@ function idTemporal() {
 }
 
 export default function EditarVehiculoPage() {
+  const { esAdministrador } = usePermisosAdmin();
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const vehiculoId = Number(params.id);
@@ -660,9 +663,9 @@ modelo_id: modeloIdDefinitivo,
       </option>
     ))}
 
-    <option value={NUEVA_MARCA}>
+    {esAdministrador && <option value={NUEVA_MARCA}>
       + Nueva marca
-    </option>
+    </option>}
   </select>
 
   {agregandoMarca && (
@@ -721,7 +724,7 @@ modelo_id: modeloIdDefinitivo,
           </option>
         ))}
 
-        {form.marca_id && (
+        {esAdministrador && form.marca_id && (
           <option value={NUEVO_MODELO}>
             + Nuevo modelo
           </option>

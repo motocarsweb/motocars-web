@@ -18,11 +18,14 @@ import {
   Users,
   LogOut,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   UserRound,
   Wrench,
 } from "lucide-react";
 
+import { PermisosAdminContext } from "@/componentes/admin/PermisosAdminContext";
+import { modulosValidos, tieneRutaVendedor, type ModuloEmpleado } from "@/lib/permisos-admin";
 import { supabase } from "@/lib/supabase";
 
 type MenuItem = {
@@ -32,6 +35,11 @@ type MenuItem = {
 };
 
 const menuItems: MenuItem[] = [
+  {
+    href: "/admin/permisos-empleados",
+    label: "Permisos empleados",
+    icon: <ShieldCheck size={19} strokeWidth={2} />,
+  },
   {
     href: "/admin/dashboard",
     label: "Dashboard",
@@ -133,10 +141,11 @@ export default function AdminLayout({
   const router = useRouter();
   const [rol, setRol] = useState<"administrador" | "vendedor" | null>(null);
 
+  const [modulos, setModulos] = useState<ModuloEmpleado[]>([]);
   const [pendientesWeb, setPendientesWeb] = useState<number | null>(null);
 
   useEffect(() => {
-    if (rol !== "administrador") return;
+    if (rol !== "administrador" && !modulos.includes("solicitudes-web")) return;
     let vigente = true;
     async function actualizarPendientes() {
       const { count, error } = await supabase.from("solicitudes_venta_web").select("id", { count: "exact", head: true }).eq("estado", "pendiente");
@@ -145,7 +154,7 @@ export default function AdminLayout({
     void actualizarPendientes();
     const intervalo = window.setInterval(actualizarPendientes, 60000);
     return () => { vigente = false; window.clearInterval(intervalo); };
-  }, [rol, pathname]);
+  }, [rol, pathname, modulos]);
 
   useEffect(() => {
     if (pathname === "/admin/login") return;
@@ -170,10 +179,18 @@ export default function AdminLayout({
         router.replace("/admin/login");
         return;
       }
-      if (perfil.rol === "vendedor" && pathname !== "/admin/referidos" && pathname !== "/admin/red-comercial" && pathname !== "/admin/red-comercial/contactos" && pathname !== "/admin/red-comercial/busquedas" && pathname !== "/admin/red-comercial/captaciones" && pathname !== "/admin/red-comercial/oportunidades") {
-        router.replace("/admin/referidos");
-        return;
+      let autorizados: ModuloEmpleado[] = [];
+      if (perfil.rol === "vendedor") {
+        const { data: permiso } = await supabase.from("usuarios_modulos")
+          .select("modulos").eq("user_id", auth.user.id).maybeSingle();
+        if (!vigente) return;
+        autorizados = modulosValidos(permiso?.modulos);
+        if (!tieneRutaVendedor(pathname, autorizados)) {
+          router.replace("/admin/referidos");
+          return;
+        }
       }
+      setModulos(autorizados);
       setRol(perfil.rol as "administrador" | "vendedor");
     }
     void verificarPerfil();
@@ -309,7 +326,7 @@ export default function AdminLayout({
             marginTop: 24,
           }}
         >
-          {(rol === "administrador" ? menuItems : menuItems.filter((item) => (item.href === "/admin/referidos" || item.href === "/admin/red-comercial"))).map((item) => {
+          {(rol === "administrador" ? menuItems : menuItems.filter((item) => tieneRutaVendedor(item.href, modulos))).map((item) => {
             const activo = estaActivo(item.href);
 
             return (
@@ -350,7 +367,7 @@ export default function AdminLayout({
                 </span>
 
                 <span>{item.label}</span>
-                {rol === "administrador" && item.href === "/admin/solicitudes-web" && pendientesWeb !== null && pendientesWeb > 0 && <span aria-label={pendientesWeb + " pendientes"} style={{ marginLeft: "auto", background: activo ? "#fff" : "#c71930", color: activo ? "#c71930" : "#fff", borderRadius: 12, padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{pendientesWeb}</span>}
+                {item.href === "/admin/solicitudes-web" && pendientesWeb !== null && pendientesWeb > 0 && <span aria-label={pendientesWeb + " pendientes"} style={{ marginLeft: "auto", background: activo ? "#fff" : "#c71930", color: activo ? "#c71930" : "#fff", borderRadius: 12, padding: "2px 8px", fontSize: 12, fontWeight: 700 }}>{pendientesWeb}</span>}
               </Link>
             );
           })}
@@ -454,7 +471,9 @@ export default function AdminLayout({
             padding: "30px 32px 44px",
           }}
         >
-          {rol ? children : <p role="status">Verificando acceso...</p>}
+          {rol ? <PermisosAdminContext.Provider value={{ esAdministrador: rol === "administrador", modulos }}>
+            {children}
+          </PermisosAdminContext.Provider> : <p role="status">Verificando acceso...</p>}
         </main>
       </div>
     </div>

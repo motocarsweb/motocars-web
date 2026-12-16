@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -55,6 +57,7 @@ function crearSlug(texto: string) {
 export default function VehicleForm({
   duplicarId,
 }: VehicleFormProps) {
+  const { esAdministrador } = usePermisosAdmin();
   const router = useRouter();
 
   const [guardando, setGuardando] = useState(false);
@@ -90,25 +93,25 @@ export default function VehicleForm({
   } = useVehicleForm();
 
   const marcasParaSelector = useMemo<Marca[]>(
-    () => [
+    () => esAdministrador ? [
       ...marcas,
       {
         id: VALOR_MARCA_NUEVA,
         nombre: "+ Agregar marca nueva",
       },
-    ],
-    [marcas]
+    ] : marcas,
+    [marcas, esAdministrador]
   );
 
   const combustiblesParaSelector = useMemo<Catalogo[]>(
-    () => [
+    () => esAdministrador ? [
       ...combustibles,
       {
         id: VALOR_COMBUSTIBLE_NUEVO,
         nombre: "+ Agregar combustible nuevo",
       },
-    ],
-    [combustibles]
+    ] : combustibles,
+    [combustibles, esAdministrador]
   );
 
   useEffect(() => {

@@ -1,4 +1,6 @@
 "use client";
+
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -10,6 +12,7 @@ type Estado = keyof typeof estados;
 type Solicitud = { id: string; nombre_apellido: string; whatsapp: string; localidad: string; marca: string; modelo: string; version: string | null; anio: number; kilometraje: number; precio_solicitado: number; moneda: string; estado: Estado; fotos: string[]; observaciones: string | null; observaciones_internas: string | null; fecha_solicitud: string; privacidad_aceptada: boolean; privacidad_fecha: string | null; privacidad_version: string | null };
 const panel = { background: "white", border: "1px solid #ddd", borderRadius: 12, padding: 20, display: "grid", gap: 12 };
 export default function SolicitudPage() {
+  const { esAdministrador } = usePermisosAdmin();
   const { id } = useParams<{ id: string }>();
   const [solicitud, setSolicitud] = useState<Solicitud | null>(null);
   const [estado, setEstado] = useState<Estado>("pendiente");
@@ -30,15 +33,15 @@ export default function SolicitudPage() {
       try {
         const { data: auth } = await supabase.auth.getUser();
         if (!auth.user) throw new Error("Acceso no autorizado.");
-        const { data: perfil, error: ep } = await supabase.from("usuarios_permisos").select("rol, activo").eq("user_id", auth.user.id).maybeSingle();
-        if (ep || !perfil?.activo || perfil.rol !== "administrador") throw new Error("Acceso no autorizado.");
         const { data, error } = await supabase.from("solicitudes_venta_web").select("*").eq("id", id).single();
         if (error || !data) throw new Error("No se encontró la solicitud.");
         if (!vigente) return;
         const s = data as Solicitud;
         setSolicitud(s); setEstado(s.estado); setNotas(s.observaciones_internas ?? "");
+        if (esAdministrador) {
         const vinculada = await supabase.from("red_vehiculos").select("id").eq("solicitud_web_id", id).maybeSingle();
         if (vigente) { if (vinculada.error) setErrorRed(vinculada.error.message); else setCaptacion(vinculada.data?.id ?? null); }
+        }
         const resultados = await Promise.all(s.fotos.map(async ruta => {
           const { data } = await supabase.storage.from("solicitudes-venta-web").createSignedUrl(ruta, 900);
           return data?.signedUrl ?? "";
@@ -49,9 +52,9 @@ export default function SolicitudPage() {
     }
     void cargar();
     return () => { vigente = false; };
-  }, [id]);
+  }, [id, esAdministrador]);
   async function guardar() {
-    if (!solicitud || guardando) return;
+    if (!solicitud || guardando || (!esAdministrador && (estado === "rechazado" || solicitud.estado === "rechazado"))) return;
     setGuardando(true); setError(""); setMensaje("");
     try {
       const { data, error } = await supabase.from("solicitudes_venta_web").update({ estado, observaciones_internas: notas.trim(), fecha_actualizacion: new Date().toISOString() }).eq("id", solicitud.id).select("id").single();
@@ -101,20 +104,21 @@ export default function SolicitudPage() {
         </div>
         {!!fotos.length && <small>Hacé clic en una fotografía para ampliarla. Los enlaces vencen a los 15 minutos; actualizá la página para renovarlos.</small>}
       </div>
-      <div style={panel}>
+      {esAdministrador && <div style={panel}>
         <h2>Red Comercial</h2>
         <p>Incorporá esta oferta para detectar compradores compatibles. Solo MotoCars podrá acceder a esta captación. Las fotos permanecen en la solicitud original.</p>
         {errorRed && <p role="alert" style={{color:"#b91c1c"}}>{errorRed}</p>}
         {captacion ? <><strong style={{color:"#16803d"}}>Solicitud incorporada a Red Comercial</strong><Link href="/admin/red-comercial/captaciones">Ver captaciones</Link></> : <button type="button" disabled={incorporando || guardando || solicitud.estado==="rechazado" || !solicitud.privacidad_aceptada || !solicitud.privacidad_fecha || !solicitud.privacidad_version?.trim()} onClick={()=>void incorporar()} style={{background:"#c71930",color:"white",padding:"12px 20px",borderRadius:8,justifySelf:"start"}}>{incorporando?"Incorporando...":"Incorporar a Red Comercial"}</button>}
         {!captacion && (solicitud.estado==="rechazado" || !solicitud.privacidad_aceptada || !solicitud.privacidad_fecha || !solicitud.privacidad_version?.trim()) && <p>No se puede incorporar una solicitud rechazada o sin consentimiento válido.</p>}
-      </div>
+      </div>}
       <div style={panel}>
         <h2>Seguimiento comercial</h2>
-        <label>Estado <select disabled={guardando} value={estado} onChange={e => setEstado(e.target.value as Estado)} style={{ display: "block", padding: 10, border: "1px solid #ccc", borderRadius: 8 }}>{Object.entries(estados).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        <label>Observaciones internas<textarea disabled={guardando} value={notas} onChange={e => setNotas(e.target.value)} rows={5} maxLength={5000} style={{ display: "block", width: "100%", padding: 12, border: "1px solid #ccc", borderRadius: 8 }} /></label>
+        <label>Estado <select disabled={guardando || (!esAdministrador && solicitud.estado === "rechazado")} value={estado} onChange={e => setEstado(e.target.value as Estado)} style={{ display: "block", padding: 10, border: "1px solid #ccc", borderRadius: 8 }}>{Object.entries(estados).filter(([v]) => esAdministrador || v !== "rechazado" || solicitud.estado === "rechazado").map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+        <label>Observaciones internas<textarea disabled={guardando || (!esAdministrador && solicitud.estado === "rechazado")} value={notas} onChange={e => setNotas(e.target.value)} rows={5} maxLength={5000} style={{ display: "block", width: "100%", padding: 12, border: "1px solid #ccc", borderRadius: 8 }} /></label>
         {mensaje && <p role="status" style={{ color: "#16803d" }}>{mensaje}</p>}
-        <button disabled={guardando} onClick={guardar} style={{ background: "#c71930", color: "white", padding: "12px 20px", borderRadius: 8, justifySelf: "start", cursor: "pointer" }}>{guardando ? "Guardando..." : "Guardar cambios"}</button>
+        <button disabled={guardando || (!esAdministrador && solicitud.estado === "rechazado")} onClick={guardar} style={{ background: "#c71930", color: "white", padding: "12px 20px", borderRadius: 8, justifySelf: "start", cursor: "pointer" }}>{guardando ? "Guardando..." : "Guardar cambios"}</button>
       </div>
     </>}
   </section>;
 }
+

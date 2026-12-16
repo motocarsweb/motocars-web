@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -14,6 +16,7 @@ export default function VehicleDeleteButton({
   vehiculoId,
   nombreVehiculo,
 }: VehicleDeleteButtonProps) {
+  const { esAdministrador } = usePermisosAdmin();
   const router = useRouter();
   const [eliminando, setEliminando] = useState(false);
 
@@ -50,6 +53,7 @@ export default function VehicleDeleteButton({
     }
   }
 
+  if (!esAdministrador) return null;
   return (
     <button
       type="button"

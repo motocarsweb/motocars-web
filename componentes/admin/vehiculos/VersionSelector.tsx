@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import { useEffect, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
@@ -38,6 +40,7 @@ export default function VersionSelector({
   disabled = false,
   onChange,
 }: VersionSelectorProps) {
+  const { esAdministrador } = usePermisosAdmin();
   const [versiones, setVersiones] = useState<Version[]>([]);
   const [cargando, setCargando] = useState(false);
   const [agregandoVersion, setAgregandoVersion] = useState(false);
@@ -218,7 +221,7 @@ export default function VersionSelector({
           </option>
         ))}
 
-        {modeloId && (
+        {esAdministrador && modeloId && (
           <option value={VALOR_VERSION_NUEVA}>
             + Agregar versión nueva
           </option>

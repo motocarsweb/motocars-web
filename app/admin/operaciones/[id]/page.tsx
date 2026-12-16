@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import Link from "next/link";
 import {
   useEffect,
@@ -361,6 +363,7 @@ function obtenerDocumentosUnicos(
 
 
 export default function OperacionPage() {
+  const { esAdministrador } = usePermisosAdmin();
   const params =
     useParams<{
       id: string;
@@ -536,7 +539,7 @@ const [
    */
 
   async function guardarEstadoOperacion() {
-    if (!operacion || guardandoEstado || estadoSeleccionado === operacion.estado) return;
+    if (!operacion || guardandoEstado || estadoSeleccionado === operacion.estado || (!esAdministrador && (operacion.estado === "cancelada" || estadoSeleccionado === "cancelada"))) return;
     if (estadoSeleccionado === "finalizada" &&
         !window.confirm("¿Confirmás que esta operación está completamente cerrada? Esta acción no modifica pagos ni documentos.")) return;
     try {
@@ -1853,12 +1856,12 @@ const [
         )}`}
         acciones={
   <div className="flex flex-wrap items-center gap-2">
-    <Link
+    {(esAdministrador || operacion.estado !== "cancelada") && <Link
       href={`/admin/operaciones/${operacion.id}/editar`}
       className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
     >
       Editar operación
-    </Link>
+    </Link>}
     {operacion.tipo_operacion === "venta" &&
       operacion.importe_reserva !== null &&
       operacion.importe_reserva > 0 && (
@@ -1899,7 +1902,7 @@ const [
             onSaved={(datos) => setOperacion((anterior) => anterior ? { ...anterior, datos_boleto_venta: datos } : anterior)}
           />
         )}
-        {operacion.tipo_operacion === "venta" && <FinanciacionOperacion key={operacion.id} id={operacion.id} estado={operacion.estado} />}
+        {esAdministrador && operacion.tipo_operacion === "venta" && <FinanciacionOperacion key={operacion.id} id={operacion.id} estado={operacion.estado} />}
         <section className="rounded-xl border bg-white p-5">
           <h2 className="text-lg font-semibold">Estado de la operación</h2>
           <p className="mt-1 text-sm text-gray-600">El estado se cambia manualmente. Emitir un boleto no significa que esté firmado ni que el vehículo se haya entregado.</p>
@@ -1913,18 +1916,20 @@ const [
                 setMensajeEstado("");
               }}
               className="rounded-lg border px-3 py-2"
-              disabled={guardandoEstado}
+              disabled={guardandoEstado || (!esAdministrador && operacion.estado === "cancelada")}
             >
-              <option value="borrador">Borrador</option>
-              <option value="presupuesto_emitido">Presupuesto emitido</option>
-              <option value="aceptada">Aceptada</option>
-              <option value="boleto_firmado">Boleto firmado</option>
-              <option value="entregada">Entregada</option>
+              {(esAdministrador || !["boleto_firmado", "entregada", "finalizada"].includes(operacion.estado)) && <>
+                <option value="borrador">Borrador</option>
+                <option value="presupuesto_emitido">Presupuesto emitido</option>
+                <option value="aceptada">Aceptada</option>
+              </>}
+              {(esAdministrador || !["entregada", "finalizada"].includes(operacion.estado)) && <option value="boleto_firmado">Boleto firmado</option>}
+              {(esAdministrador || operacion.estado !== "finalizada") && <option value="entregada">Entregada</option>}
               <option value="finalizada">Finalizada</option>
-              <option value="cancelada">Cancelada</option>
+              {(esAdministrador || operacion.estado === "cancelada") && <option value="cancelada">Cancelada</option>}
             </select>
             <button type="button" onClick={guardarEstadoOperacion}
-              disabled={guardandoEstado || estadoSeleccionado === operacion.estado}
+              disabled={guardandoEstado || estadoSeleccionado === operacion.estado || (!esAdministrador && operacion.estado === "cancelada")}
               className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {guardandoEstado ? "Guardando..." : "Guardar estado"}
             </button>
@@ -2389,7 +2394,7 @@ const [
             ================================================= */}
 
         {esCompra && (
-          <section className="grid gap-5 rounded-xl border border-green-200 bg-green-50 p-5">
+          <fieldset disabled={!esAdministrador} className="grid gap-5 rounded-xl border border-green-200 bg-green-50 p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-xl font-bold">
@@ -2397,7 +2402,7 @@ const [
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-600">
-                  Podés completar o modificar el detalle de pagos de esta operación.
+                  {esAdministrador ? "Podés completar o modificar el detalle de pagos de esta operación." : "Detalle de pagos registrado. Su modificación está reservada al administrador."}
                 </p>
               </div>
 
@@ -2851,7 +2856,7 @@ const [
                 </button>
               </div>
             </div>
-          </section>
+          </fieldset>
         )}
 
 
@@ -3211,7 +3216,7 @@ const [
 )}
 
 
-            <button
+            {esAdministrador && <button
               type="button"
               onClick={
                 eliminarOperacion
@@ -3224,7 +3229,7 @@ const [
               {eliminandoOperacion
                 ? "Eliminando..."
                 : "Eliminar Operación"}
-            </button>
+            </button>}
 
             <Link
               href="/admin/operaciones/nueva"

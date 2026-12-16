@@ -20,8 +20,6 @@ export default function SolicitudesWebPage() {
       try {
         const { data: auth } = await supabase.auth.getUser();
         if (!auth.user) throw new Error("Acceso no autorizado.");
-        const { data: perfil, error: errorPerfil } = await supabase.from("usuarios_permisos").select("rol, activo").eq("user_id", auth.user.id).maybeSingle();
-        if (errorPerfil || !perfil?.activo || perfil.rol !== "administrador") throw new Error("Acceso no autorizado.");
         const { data, error } = await supabase.from("solicitudes_venta_web").select("id, fecha_solicitud, nombre_apellido, whatsapp, localidad, marca, modelo, version, anio, kilometraje, precio_solicitado, moneda, estado, fotos").order("fecha_solicitud", { ascending: false });
         if (error) throw new Error("No se pudieron consultar las solicitudes.");
         if (vigente) setSolicitudes(data as Solicitud[]);
@@ -65,3 +63,4 @@ export default function SolicitudesWebPage() {
     </section>
   );
 }
+

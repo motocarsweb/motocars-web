@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -59,6 +61,7 @@ function nombreVehiculo(
 }
 
 export default function PresupuestoDetallePage() {
+  const { esAdministrador, modulos } = usePermisosAdmin();
   const params = useParams();
 
   const presupuestoId = Number(params.id);
@@ -482,6 +485,7 @@ export default function PresupuestoDetallePage() {
 
               <select
                 value={estado}
+                disabled={!esAdministrador && (presupuesto.estado === "descartado" || presupuesto.convertido_operacion)}
                 onChange={(event) => {
                   setEstado(
                     event.target
@@ -507,9 +511,9 @@ export default function PresupuestoDetallePage() {
                   Vendido
                 </option>
 
-                <option value="descartado">
+                {(esAdministrador || presupuesto.estado === "descartado") && <option value="descartado">
                   Descartado
-                </option>
+                </option>}
               </select>
             </label>
 
@@ -551,19 +555,19 @@ export default function PresupuestoDetallePage() {
                 placeholder="Llamadas, mensajes, condiciones conversadas, interés del cliente..."
               />
             </label>
-<Link
+{(esAdministrador || presupuesto.estado !== "descartado") && <Link
   href={`/admin/presupuestos/${presupuesto.id}/editar`}
   className="inline-flex justify-center rounded-lg border border-blue-600 px-4 py-3 font-semibold text-blue-600 transition hover:bg-blue-50"
 >
   Editar presupuesto
-</Link>
+</Link>}
 <Link
   href={`/admin/presupuestos/${presupuesto.id}/documento`}
   className="inline-flex justify-center rounded-lg border px-4 py-3 font-semibold text-gray-700 transition hover:bg-gray-50"
 >
   Ver presupuesto
 </Link>
-{!presupuesto.convertido_operacion && (
+{!presupuesto.convertido_operacion && (esAdministrador || (presupuesto.estado !== "descartado" && modulos.includes("operaciones"))) && (
   <Link
     href={`/admin/operaciones/nueva?presupuesto=${presupuesto.id}`}
     className="inline-flex justify-center rounded-lg bg-green-600 px-4 py-3 font-semibold text-white transition hover:bg-green-700"
@@ -574,7 +578,7 @@ export default function PresupuestoDetallePage() {
             <button
               type="button"
               onClick={guardarSeguimiento}
-              disabled={guardando}
+              disabled={guardando || (!esAdministrador && presupuesto.estado === "descartado")}
               className="rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
             >
               {guardando

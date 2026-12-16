@@ -1,5 +1,7 @@
 "use client";
 
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
+
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -7,6 +9,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { obtenerRecibo, anularRecibo, formatearNumeroRecibo, formatearImporteRecibo, type Recibo } from "@/lib/service/recibos";
 
 export default function ReciboDetallePage() {
+  const { esAdministrador } = usePermisosAdmin();
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const [recibo, setRecibo] = useState<Recibo | null>(null);
@@ -31,7 +34,7 @@ export default function ReciboDetallePage() {
   }, [id]);
 
   async function confirmarAnulacion() {
-    if (!recibo || recibo.estado !== "emitido" || bloqueo.current) return;
+    if (!esAdministrador || !recibo || recibo.estado !== "emitido" || bloqueo.current) return;
     if (!motivo.trim()) { setError("Ingrese el motivo de anulación."); return; }
     if (!window.confirm("¿Anular definitivamente este recibo? Su número e historial se conservarán.")) return;
     bloqueo.current = true; setGuardando(true); setError("");
@@ -75,9 +78,10 @@ export default function ReciboDetallePage() {
       <section style={tarjeta}><h2 style={{ fontSize: 18, marginTop: 0 }}>Concepto</h2><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{recibo.concepto}</p>{recibo.observaciones && <><h3 style={{ fontSize: 15 }}>Observaciones</h3><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{recibo.observaciones}</p></>}</section>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <Link href={"/admin/recibos/" + recibo.id + "/imprimir"} style={{ ...boton, display: "inline-flex", alignItems: "center", gap: 8 }}><Printer size={16}/> Imprimir / Guardar PDF</Link>
-        {recibo.estado === "emitido" && <button type="button" disabled={guardando} onClick={() => setMostrarAnulacion(true)} style={{ ...boton, color: "#b91c1c" }}>Anular recibo</button>}
+        {esAdministrador && recibo.estado === "emitido" && <button type="button" disabled={guardando} onClick={() => setMostrarAnulacion(true)} style={{ ...boton, color: "#b91c1c" }}>Anular recibo</button>}
       </div>
       {mostrarAnulacion && recibo.estado === "emitido" && <section style={{ ...tarjeta, marginTop: 18 }}><h2 style={{ fontSize: 18 }}>Anulación definitiva</h2><p>El recibo conservará su número y no podrá reactivarse.</p><label>Motivo obligatorio<textarea disabled={guardando} value={motivo} onChange={e => setMotivo(e.target.value)} style={{ display: "block", width: "100%", minHeight: 90, boxSizing: "border-box", margin: "8px 0 16px", padding: 12 }}/></label><div style={{ display: "flex", gap: 12 }}><button disabled={guardando} onClick={() => setMostrarAnulacion(false)} style={boton}>Cancelar</button><button disabled={guardando || !motivo.trim()} onClick={confirmarAnulacion} style={{ ...boton, background: "#b91c1c", color: "#fff" }}>{guardando ? "Anulando..." : "Confirmar anulación"}</button></div></section>}
     </>}
   </div>;
 }
+

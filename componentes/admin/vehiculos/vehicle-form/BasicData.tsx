@@ -1,3 +1,5 @@
+
+import { usePermisosAdmin } from "@/componentes/admin/PermisosAdminContext";
 import type { ChangeEvent } from "react";
 
 import VersionSelector from "../VersionSelector";
@@ -114,6 +116,7 @@ export default function BasicData({
   onTipoVehiculoChange,
   onEstiloMotoChange,
 }: BasicDataProps) {
+  const { esAdministrador } = usePermisosAdmin();
   return (
     <>
       <select
@@ -197,7 +200,7 @@ export default function BasicData({
           </option>
         ))}
 
-        {form.marca_id && (
+        {esAdministrador && form.marca_id && (
           <option value={valorModeloNuevo}>
             + Agregar modelo nuevo
           </option>
